@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import hmac
 import io
 import math
@@ -97,7 +97,7 @@ SCHEDULE_FIELDS = ["med_id", "resident_id", "Time", "Resident", "Room", "Medicat
 
 
 def build_schedule(day):
-    now = datetime.now()
+    now = local_now()
     logged = {
         (x["medication_id"], x["scheduled_time"]): dict(x)
         for x in query("SELECT * FROM dose_logs WHERE log_date = ?", (day.isoformat(),))
@@ -114,7 +114,7 @@ def build_schedule(day):
                 status, by, at = entry["status"], entry["caregiver"], entry["logged_at"][11:16]
             else:
                 by, at = "", ""
-                overdue = now > due + GRACE or day < date.today()
+                overdue = now > due + GRACE or day < local_today()
                 status = "Missed" if overdue else "Pending"
             rows.append({
                 "med_id": m["id"], "resident_id": m["resident_id"], "Time": t,
@@ -133,7 +133,7 @@ def adherence_value(given, missed):
 def weekly_trend(resident_id=None, days=7):
     rows = []
     for i in range(days - 1, -1, -1):
-        d = date.today() - timedelta(days=i)
+        d = local_today() - timedelta(days=i)
         s = build_schedule(d)
         if resident_id is not None:
             s = s[s.resident_id == resident_id]
@@ -147,7 +147,7 @@ def weekly_trend(resident_id=None, days=7):
 
 
 def save_dose(row, day, status, caregiver_name):
-    if day > date.today():
+    if day > local_today():
         st.warning("You can't record doses for a future date.")
         return
     record_dose(int(row["med_id"]), day, row["Time"], status, caregiver_name)
@@ -160,7 +160,7 @@ def save_dose(row, day, status, caregiver_name):
 def load_demo_data():
     if query("SELECT id FROM residents LIMIT 1"):
         return False
-    start = (date.today() - timedelta(days=7)).isoformat()
+    start = (local_today() - timedelta(days=7)).isoformat()
     people = [
         ("Asha Menon", "101", "Hypertension. Check blood pressure each morning.",
          [("Amlodipine", "5 mg", "08:00"), ("Atorvastatin", "10 mg", "21:00")]),
@@ -179,7 +179,7 @@ def load_demo_data():
             )
     rng = random.Random(42)
     for offset in range(7, -1, -1):
-        d = date.today() - timedelta(days=offset)
+        d = local_today() - timedelta(days=offset)
         for _, row in build_schedule(d).iterrows():
             if row["Status"] != "Missed":   # only overdue doses get a historical outcome
                 continue
@@ -201,8 +201,8 @@ def reset_data():
 @st.fragment(run_every=REFRESH)
 def live_status():
     """Refreshes on its own every 30 seconds, without reloading the whole page."""
-    now = datetime.now()
-    sched = build_schedule(date.today())
+    now = local_now()
+    sched = build_schedule(local_today())
     pending = sched[sched.Status == "Pending"].sort_values("_due") if not sched.empty else sched
     missed = int((sched.Status == "Missed").sum()) if not sched.empty else 0
     c = st.columns(3)
@@ -222,7 +222,7 @@ def live_status():
 
 @st.fragment(run_every=REFRESH)
 def status_boxes():
-    sched = build_schedule(date.today())
+    sched = build_schedule(local_today())
     counts = {s: int((sched.Status == s).sum()) if not sched.empty else 0 for s in STATUSES}
     cols = st.columns(3)
     for col, status, cls in zip(cols, ["Pending", "Missed", "Administered"],
@@ -277,7 +277,7 @@ MISSED_SEEN = "missed_seen"
 
 @st.fragment(run_every=REFRESH)
 def missed_dose_alerts():
-    sched = build_schedule(date.today())
+    sched = build_schedule(local_today())
     if sched.empty:
         return
     missed = sched[sched.Status == "Missed"]
@@ -414,8 +414,8 @@ if "flash" in st.session_state:
 
 if "due_checked" not in st.session_state:
     st.session_state["due_checked"] = True
-    now = datetime.now()
-    today = build_schedule(date.today())
+    now = local_now()
+    today = build_schedule(local_today())
     if not today.empty:
         soon = today[(today.Status == "Pending") & (today["_due"] <= now + DUE_SOON)]
         if len(soon):
@@ -432,7 +432,7 @@ if page == "🏠 Dashboard":
     render_reminders_panel(caregiver, load_residents(), load_meds())
 
     residents = load_residents()
-    sched = build_schedule(date.today())
+    sched = build_schedule(local_today())
 
     if sched.empty:
         st.info("No medications yet. Click **Load demo data** in the sidebar, "
@@ -513,7 +513,7 @@ elif page == "📅 Daily Schedule":
     live_status()
     residents = load_residents()
     c1, c2 = st.columns([2, 1])
-    day = c2.date_input("Date", date.today())
+    day = c2.date_input("Date", local_today())
     pick = c1.selectbox("Resident", ["All residents"] + [r["name"] for r in residents])
 
     live_schedule_table(day, pick)
@@ -636,7 +636,7 @@ elif page == "📝 Resident Directory":
                 med = st.text_input("Medication name (generic name works best for FDA lookup)")
                 dose = st.text_input("Dosage, e.g. 500 mg")
                 times = st.text_input("Dose times (24-hour, comma separated)", "08:00,20:00")
-                start = st.date_input("Start date", date.today())
+                start = st.date_input("Start date", local_today())
                 if st.form_submit_button("Add medication"):
                     try:
                         clean = ",".join(datetime.strptime(t.strip(), "%H:%M").strftime("%H:%M")
@@ -698,3 +698,4 @@ elif page == "🧾 Audit Log":
 
         st.subheader("Actions by type")
         st.bar_chart(df.action.value_counts())
+

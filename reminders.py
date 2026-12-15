@@ -1,4 +1,4 @@
-import io
+﻿import io
 import math
 import struct
 import wave
@@ -70,7 +70,7 @@ def _alarm_text(item, now):
 
 def render_reminders_panel(caregiver, residents, meds):
     st.subheader("Reminders")
-    now = datetime.now()
+    now = local_now()
 
     if residents:
         with st.expander("➕ Add a reminder"):
@@ -92,14 +92,14 @@ def render_reminders_panel(caregiver, residents, meds):
             details = st.text_input("Details (optional)", key="rem_details")
 
             c1, c2 = st.columns(2)
-            alarm_day = c1.date_input("Alarm date", date.today(),
-                                      min_value=date.today(), key="rem_date")
+            alarm_day = c1.date_input("Alarm date", local_today(),
+                                      min_value=local_today(), key="rem_date")
             default_time = (now + timedelta(minutes=15)).replace(second=0, microsecond=0).time()
             alarm_time = c2.time_input("Alarm time", default_time, key="rem_time")
 
             if st.button("Set alarm", type="primary", key="rem_save"):
                 when = datetime.combine(alarm_day, alarm_time)
-                if when <= datetime.now():
+                if when <= local_now():
                     st.error("Pick a time in the future, otherwise the alarm would ring immediately.")
                 else:
                     execute(
@@ -178,7 +178,7 @@ def _alarm_key(item):
 @st.fragment(run_every=CHECK_EVERY)
 def reminder_alarms():
     """Rings for any reminder whose alarm time has arrived. Shown in the sidebar, so it works on every page."""
-    now = datetime.now()
+    now = local_now()
     due = [r for r in open_reminders()
            if r["remind_at"] and datetime.fromisoformat(r["remind_at"]) <= now]
     if not due:

@@ -1,4 +1,4 @@
-import sqlite3
+﻿import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from clock import local_now
@@ -103,7 +103,7 @@ def record_dose(medication_id, day, time, status, caregiver):
                (medication_id, log_date, scheduled_time, status, caregiver, logged_at)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (medication_id, day.isoformat(), time, status, caregiver,
-             datetime.now().isoformat(timespec="seconds")),
+             local_now().isoformat(timespec="seconds")),
         )
 
         change = int(status == "Administered") - int(old_status == "Administered")
@@ -117,5 +117,5 @@ def record_dose(medication_id, day, time, status, caregiver):
 def add_audit(caregiver, action, details):
     execute(
         "INSERT INTO audit_log (at, caregiver, action, details) VALUES (?, ?, ?, ?)",
-        (datetime.now().isoformat(timespec="seconds"), caregiver, action, details),
+        (local_now().isoformat(timespec="seconds"), caregiver, action, details),
     )
