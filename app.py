@@ -6,6 +6,7 @@ import random
 import struct
 import wave
 from datetime import datetime, date, timedelta
+from clock import local_now, local_today
 
 import altair as alt
 import pandas as pd

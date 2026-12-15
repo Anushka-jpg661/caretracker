@@ -1,6 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
+from clock import local_now
 
 DB_PATH = "caretracker.db"
 DEFAULT_STOCK = 30
